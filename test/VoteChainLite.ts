@@ -106,4 +106,43 @@ describe("VoteChainLite", function () {
     const poll = await voteChain.getPoll(1);
     expect([...poll.options]).to.deep.equal(["Ja", "Nej"]);
   });
+
+  it("kräver en framtida starttid och en senare sluttid", async function () {
+    const [admin] = await ethers.getSigners();
+    const voteChain = await ethers.deployContract("VoteChainLite", [], admin);
+    await voteChain.waitForDeployment();
+
+    const { startTime, endTime } = await getPollTimes();
+    const title = "Ska vi ordna en vårträff?";
+    const options = ["Ja", "Nej"];
+
+    // startTime ligger en timme framåt. Dra bort två timmar för
+    // att få en starttid som ligger en timme bakåt.
+    const pastStartTime = startTime - 7200;
+    await expect(
+      voteChain.createPoll(title, options, pastStartTime, endTime),
+    ).to.be.revertedWith("Start time must be in the future");
+
+    // Behåll en giltig starttid så att vi testar just sluttidsregeln.
+    await expect(
+      voteChain.createPoll(title, options, startTime, startTime - 1),
+    ).to.be.revertedWith("End time must be after start time");
+
+    // Samma start- och sluttid ska också avvisas.
+    await expect(
+      voteChain.createPoll(title, options, startTime, startTime),
+    ).to.be.revertedWith("End time must be after start time");
+
+    // Med giltiga tider ska kontraktet skapa omröstningen.
+    const transaction = await voteChain.createPoll(
+      title, options, startTime, endTime,
+    );
+    await transaction.wait();
+
+    // Ethers läser uint256 som bigint. Omvandla våra förväntade
+    // värden till samma typ innan vi jämför.
+    const poll = await voteChain.getPoll(1);
+    expect(poll.startTime).to.equal(BigInt(startTime));
+    expect(poll.endTime).to.equal(BigInt(endTime));
+  });
 });

@@ -50,6 +50,12 @@ contract VoteChainLite {
         require(bytes(title).length > 0, "Empty title");
         // Kräv minst två svarsalternativ.
         require(options.length >= 2, "At least two options");
+        // Kontrollera att start- och sluttid är giltiga.
+        require(
+            startTime > block.timestamp,
+            "Start time must be in the future"
+        );
+        require(endTime > startTime, "End time must be after start time");
         uint256 pollId = nextPollId;
         nextPollId++;
 
