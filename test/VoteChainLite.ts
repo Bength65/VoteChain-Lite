@@ -145,4 +145,19 @@ describe("VoteChainLite", function () {
     expect(poll.startTime).to.equal(BigInt(startTime));
     expect(poll.endTime).to.equal(BigInt(endTime));
   });
+    it("avvisar ett tomt svarsalternativ", async function () {
+    // Driftsätt kontraktet som admin så att vi får skapa omröstningar.
+    const [admin] = await ethers.getSigners();
+    const voteChain = await ethers.deployContract("VoteChainLite", [], admin);
+    await voteChain.waitForDeployment();
+
+    // Använd giltiga tider för att isolera kontrollen av alternativen.
+    const { startTime, endTime } = await getPollTimes();
+
+    // Listan har två poster och passerar därför antalskontrollen.
+    // Den andra posten är tom, så kontraktet ska svara "Empty option".
+    await expect(
+      voteChain.createPoll("Ska vi ordna en vårträff?", ["Ja", ""], startTime, endTime),
+    ).to.be.revertedWith("Empty option");
+  });
 });

@@ -56,6 +56,13 @@ contract VoteChainLite {
             "Start time must be in the future"
         );
         require(endTime > startTime, "End time must be after start time");
+
+        // Kontrollera att varje svarsalternativ innehåller text.
+        for (uint256 i = 0; i < options.length; i++) {
+            require(bytes(options[i]).length > 0, "Empty option");
+        }
+
+        // Alla kontroller har passerat. Ge omröstningen ett ID och spara den.
         uint256 pollId = nextPollId;
         nextPollId++;
 
