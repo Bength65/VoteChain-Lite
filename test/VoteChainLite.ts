@@ -4,7 +4,18 @@ import { network } from "hardhat";
 
 const { ethers } = await network.create();
 
-describe("VoteChainLite - behörigheter", function () {
+// Utgå från testkedjans klocka. Omröstningen öppnar om en timme
+// och stänger en timme efter att den har öppnat.
+async function getPollTimes() {
+  const block = await ethers.provider.getBlock("latest");
+  if (!block) throw new Error("Kunde inte läsa senaste blocket");
+
+  const startTime = block.timestamp + 3600;
+  const endTime = startTime + 3600;
+  return { startTime, endTime };
+}
+
+describe("VoteChainLite", function () {
   it("låter bara administratören ge och återkalla skaparbehörighet", async function () {
     const [admin, chair, voter] = await ethers.getSigners();
 
@@ -12,15 +23,10 @@ describe("VoteChainLite - behörigheter", function () {
     const voteChain = await ethers.deployContract("VoteChainLite", [], admin);
     await voteChain.waitForDeployment();
 
+    // Samma kontrakt, men anropen görs från olika testkonton.
     const asChair = voteChain.connect(chair);
     const asVoter = voteChain.connect(voter);
-
-    // Bestäm tiderna utifrån den lokala kedjans klocka.
-    const block = await ethers.provider.getBlock("latest");
-    if (!block) throw new Error("Kunde inte läsa senaste blocket");
-
-    const startTime = block.timestamp + 3600;
-    const endTime = startTime + 3600;
+    const { startTime, endTime } = await getPollTimes();
     const options = ["Ja", "Nej"];
 
     // Administratören kan skapa den första omröstningen direkt.
@@ -28,7 +34,7 @@ describe("VoteChainLite - behörigheter", function () {
       await voteChain.createPoll("Administratörens fråga", options, startTime, endTime)
     ).wait();
 
-    // Ordföranden saknar behörighet vid start och kan inte ge sig själv den.
+    // Ordföranden saknar behörighet från början och kan inte ge sig själv den.
     await expect(
       asChair.createPoll("Ordförandens fråga", options, startTime, endTime),
     ).to.be.revertedWith("Not authorized");
@@ -52,11 +58,52 @@ describe("VoteChainLite - behörigheter", function () {
       asVoter.createPoll("Väljarens fråga", options, startTime, endTime),
     ).to.be.revertedWith("Not authorized");
 
-    // När administratören återkallar behörigheten ska nästa försök stoppas.
+    // Efter återkallelsen ska ordförandens nästa försök stoppas.
     await (await voteChain.setPollCreator(chair.address, false)).wait();
 
     await expect(
       asChair.createPoll("En ny fråga", options, startTime, endTime),
     ).to.be.revertedWith("Not authorized");
+  });
+
+  it("avvisar en tom fråga", async function () {
+    const [admin] = await ethers.getSigners();
+    const voteChain = await ethers.deployContract("VoteChainLite", [], admin);
+    await voteChain.waitForDeployment();
+    const { startTime, endTime } = await getPollTimes();
+
+    // Admin har behörighet. Alternativen och tiderna är giltiga.
+    // Den tomma frågan ska därför vara skälet till att anropet stoppas.
+    await expect(
+      voteChain.createPoll("", ["Ja", "Nej"], startTime, endTime),
+    ).to.be.revertedWith("Empty title");
+  });
+
+  it("kräver minst två svarsalternativ", async function () {
+    const [admin] = await ethers.getSigners();
+    const voteChain = await ethers.deployContract("VoteChainLite", [], admin);
+    await voteChain.waitForDeployment();
+    const { startTime, endTime } = await getPollTimes();
+    const title = "Ska vi ordna en vårträff?";
+
+    // Håll frågan och tiderna lika. Ändra bara antalet alternativ.
+    await expect(
+      voteChain.createPoll(title, [], startTime, endTime),
+    ).to.be.revertedWith("At least two options");
+
+    await expect(
+      voteChain.createPoll(title, ["Ja"], startTime, endTime),
+    ).to.be.revertedWith("At least two options");
+
+    // Exakt två alternativ ska gå igenom.
+    const transaction = await voteChain.createPoll(
+      title, ["Ja", "Nej"], startTime, endTime,
+    );
+    await transaction.wait();
+
+    // De avvisade försöken tog inget ID. Läs omröstning 1 och
+    // kontrollera att båda alternativen sparades i rätt ordning.
+    const poll = await voteChain.getPoll(1);
+    expect([...poll.options]).to.deep.equal(["Ja", "Nej"]);
   });
 });

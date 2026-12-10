@@ -46,6 +46,10 @@ contract VoteChainLite {
         uint256 startTime,
         uint256 endTime
     ) external onlyPollCreator returns (uint256) {
+        // Avvisa en tom fråga innan vi delar ut ett ID eller sparar något.
+        require(bytes(title).length > 0, "Empty title");
+        // Kräv minst två svarsalternativ.
+        require(options.length >= 2, "At least two options");
         uint256 pollId = nextPollId;
         nextPollId++;
 
