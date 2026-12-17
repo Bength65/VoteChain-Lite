@@ -21,8 +21,13 @@ contract VoteChainLite {
     // Separat lista över röstberättigade för varje omröstning.
     mapping(uint256 => mapping(address => bool)) private voterEligibility;
 
-    // VC-09: Sparar antalet röster per omröstning och svarsalternativ.
+    // Sparar antalet röster per omröstning och svarsalternativ.
     mapping(uint256 => mapping(uint256 => uint256)) private voteCounts;
+
+    // VC-10: Håller reda på vilka plånböcker som redan har röstat.
+    // false = har inte röstat.
+    // true = har röstat.
+    mapping(uint256 => mapping(address => bool)) public hasVoted;
 
     // Händelser som registreras på blockkedjan.
     event PollCreated(
@@ -39,7 +44,6 @@ contract VoteChainLite {
         bool allowed
     );
 
-    // VC-09: Registreras när en röst har sparats.
     event VoteCast(
         uint256 indexed pollId,
         address indexed voter,
@@ -142,7 +146,7 @@ contract VoteChainLite {
         return voterEligibility[pollId][voter];
     }
 
-    // VC-08: Kontrollerar att omröstningen är öppen.
+    // Kontrollerar att omröstningen finns och är öppen.
     function requirePollOpen(uint256 pollId) public view {
         require(pollId > 0 && pollId < nextPollId, "Poll does not exist");
 
@@ -153,14 +157,16 @@ contract VoteChainLite {
         require(block.timestamp < poll.endTime, "Poll has ended");
     }
 
-    // VC-09: Registrerar en röst på ett svarsalternativ.
+    // Registrerar en röst på ett svarsalternativ.
     function vote(uint256 pollId, uint256 optionIndex) external {
         // Kontrollera att omröstningen finns och är öppen.
         requirePollOpen(pollId);
 
-        // Kontrollera att plånboken som skickar rösten
-        // finns på listan över röstberättigade.
+        // Kontrollera att plånboken har rösträtt.
         require(voterEligibility[pollId][msg.sender], "Voter not eligible");
+
+        // VC-10: Kontrollera att plånboken inte redan har röstat.
+        require(!hasVoted[pollId][msg.sender], "Already voted");
 
         // Kontrollera att det valda svarsalternativet finns.
         require(
@@ -168,15 +174,18 @@ contract VoteChainLite {
             "Invalid option index"
         );
 
-        // Alla kontroller är godkända.
-        // Öka röstantalet för det valda alternativet med ett.
+        // VC-10: Markera plånboken som att den har röstat.
+        // Detta förhindrar att den kan rösta igen.
+        hasVoted[pollId][msg.sender] = true;
+
+        // Öka röstantalet för det valda alternativet.
         voteCounts[pollId][optionIndex]++;
 
         // Registrera händelsen på blockkedjan.
         emit VoteCast(pollId, msg.sender, optionIndex);
     }
 
-    // VC-09: Läser antalet röster för ett svarsalternativ.
+    // Läser antalet röster för ett svarsalternativ.
     function getVoteCount(
         uint256 pollId,
         uint256 optionIndex
