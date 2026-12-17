@@ -15,12 +15,21 @@ contract VoteChainLite {
     address private immutable admin;
     mapping(address => bool) private pollCreators;
 
+    // Först väljer vi omröstningens ID, sedan väljarens plånboksadress.
+    // Varje kombination börjar på false tills admin ger behörighet.
+    mapping(uint256 => mapping(address => bool)) private voterEligibility;
+
     event PollCreated(
         uint256 indexed pollId,
         uint256 startTime,
         uint256 endTime
     );
     event PollCreatorUpdated(address indexed account, bool allowed);
+    event VoterEligibilityUpdated(
+        uint256 indexed pollId,
+        address indexed voter,
+        bool allowed
+    );
 
     constructor() {
         admin = msg.sender;
@@ -46,23 +55,18 @@ contract VoteChainLite {
         uint256 startTime,
         uint256 endTime
     ) external onlyPollCreator returns (uint256) {
-        // Avvisa en tom fråga innan vi delar ut ett ID eller sparar något.
         require(bytes(title).length > 0, "Empty title");
-        // Kräv minst två svarsalternativ.
         require(options.length >= 2, "At least two options");
-        // Kontrollera att start- och sluttid är giltiga.
         require(
             startTime > block.timestamp,
             "Start time must be in the future"
         );
         require(endTime > startTime, "End time must be after start time");
 
-        // Kontrollera att varje svarsalternativ innehåller text.
         for (uint256 i = 0; i < options.length; i++) {
             require(bytes(options[i]).length > 0, "Empty option");
         }
 
-        // Alla kontroller har passerat. Ge omröstningen ett ID och spara den.
         uint256 pollId = nextPollId;
         nextPollId++;
 
@@ -81,5 +85,32 @@ contract VoteChainLite {
 
     function getPoll(uint256 pollId) external view returns (Poll memory) {
         return polls[pollId];
+    }
+
+    // true ger behörighet. false återkallar den för just den här omröstningen.
+    function setVoterEligibility(
+        uint256 pollId,
+        address voter,
+        bool allowed
+    ) external {
+        require(msg.sender == admin, "Only admin");
+
+        // ID börjar på 1. nextPollId är nästa lediga ID.
+        require(pollId > 0 && pollId < nextPollId, "Poll does not exist");
+
+        // Nolladressen representerar ingen giltig väljare.
+        require(voter != address(0), "Invalid voter address");
+
+        voterEligibility[pollId][voter] = allowed;
+        emit VoterEligibilityUpdated(pollId, voter, allowed);
+    }
+
+    // view läser listan. När röstfunktionen byggs i VC-09 används
+    // samma uppslag med omröstningens ID och röstarens adress.
+    function isVoterEligible(
+        uint256 pollId,
+        address voter
+    ) external view returns (bool) {
+        return voterEligibility[pollId][voter];
     }
 }
