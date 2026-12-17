@@ -21,19 +21,29 @@ contract VoteChainLite {
     // Separat lista över röstberättigade för varje omröstning.
     mapping(uint256 => mapping(address => bool)) private voterEligibility;
 
+    // VC-09: Sparar antalet röster per omröstning och svarsalternativ.
+    mapping(uint256 => mapping(uint256 => uint256)) private voteCounts;
+
     // Händelser som registreras på blockkedjan.
     event PollCreated(
         uint256 indexed pollId,
         uint256 startTime,
         uint256 endTime
     );
-    // Händelser för att logga ändringar i behörigheter.
+
     event PollCreatorUpdated(address indexed account, bool allowed);
-    // Händelser för att logga ändringar i röstberättigande.
+
     event VoterEligibilityUpdated(
         uint256 indexed pollId,
         address indexed voter,
         bool allowed
+    );
+
+    // VC-09: Registreras när en röst har sparats.
+    event VoteCast(
+        uint256 indexed pollId,
+        address indexed voter,
+        uint256 optionIndex
     );
 
     // Kontot som driftsätter kontraktet blir administratör.
@@ -55,7 +65,7 @@ contract VoteChainLite {
         require(msg.sender == admin, "Only admin");
 
         pollCreators[account] = allowed;
-        // Logga ändringen på blockkedjan.
+
         emit PollCreatorUpdated(account, allowed);
     }
 
@@ -113,15 +123,14 @@ contract VoteChainLite {
         address voter,
         bool allowed
     ) external {
-        // Endast administratören kan ändra röstberättigande.
         require(msg.sender == admin, "Only admin");
 
         require(pollId > 0 && pollId < nextPollId, "Poll does not exist");
-        // Kontrollera att adressen inte är noll.
+
         require(voter != address(0), "Invalid voter address");
 
         voterEligibility[pollId][voter] = allowed;
-        // Logga ändringen på blockkedjan.
+
         emit VoterEligibilityUpdated(pollId, voter, allowed);
     }
 
@@ -135,16 +144,50 @@ contract VoteChainLite {
 
     // VC-08: Kontrollerar att omröstningen är öppen.
     function requirePollOpen(uint256 pollId) public view {
-        // Kontrollera först att omröstningen finns.
         require(pollId > 0 && pollId < nextPollId, "Poll does not exist");
 
-        // Läs omröstningens sparade start- och sluttid.
         Poll storage poll = polls[pollId];
 
-        // Tillåt från och med den exakta starttiden.
         require(block.timestamp >= poll.startTime, "Poll has not started");
 
-        // Stoppa röster från och med den exakta sluttiden.
         require(block.timestamp < poll.endTime, "Poll has ended");
+    }
+
+    // VC-09: Registrerar en röst på ett svarsalternativ.
+    function vote(uint256 pollId, uint256 optionIndex) external {
+        // Kontrollera att omröstningen finns och är öppen.
+        requirePollOpen(pollId);
+
+        // Kontrollera att plånboken som skickar rösten
+        // finns på listan över röstberättigade.
+        require(voterEligibility[pollId][msg.sender], "Voter not eligible");
+
+        // Kontrollera att det valda svarsalternativet finns.
+        require(
+            optionIndex < polls[pollId].options.length,
+            "Invalid option index"
+        );
+
+        // Alla kontroller är godkända.
+        // Öka röstantalet för det valda alternativet med ett.
+        voteCounts[pollId][optionIndex]++;
+
+        // Registrera händelsen på blockkedjan.
+        emit VoteCast(pollId, msg.sender, optionIndex);
+    }
+
+    // VC-09: Läser antalet röster för ett svarsalternativ.
+    function getVoteCount(
+        uint256 pollId,
+        uint256 optionIndex
+    ) external view returns (uint256) {
+        require(pollId > 0 && pollId < nextPollId, "Poll does not exist");
+
+        require(
+            optionIndex < polls[pollId].options.length,
+            "Invalid option index"
+        );
+
+        return voteCounts[pollId][optionIndex];
     }
 }
