@@ -1,184 +1,148 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
-.hero {
-  position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
+.votechain {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  color: #172033;
   text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
 }
 
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
+.page-header {
+  text-align: center;
+  margin-bottom: 36px;
 }
 
-#next-steps ul {
-  list-style: none;
-  padding: 0;
+.page-header h1 {
+  font-size: clamp(32px, 6vw, 48px);
+  font-weight: 750;
+  color: #172033;
+  margin: 0 0 12px;
+}
+
+.page-header p {
+  color: #607087;
+}
+
+.panel {
+  background: #ffffff;
+  border: 1px solid #dce5ef;
+  border-radius: 16px;
+  padding: 26px;
+  margin-bottom: 20px;
+  box-shadow: 0 6px 24px rgba(20, 40, 70, 0.06);
+}
+
+.panel h2 {
+  color: #172033;
+  margin-bottom: 18px;
+  font-weight: 650;
+}
+
+.votechain button {
+  background: #1769d2;
+  color: white;
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.votechain button:hover:not(:disabled) {
+  background: #1252a5;
+}
+
+.votechain button:disabled {
+  background: #cbd4df;
+  color: #46576c;
+  cursor: not-allowed;
+}
+
+.wallet-address {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  font-size: 15px;
+}
+
+.network {
+  color: #607087;
+  margin-top: 12px;
+}
+
+.poll-search {
   display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.poll-search input {
+  width: 90px;
+  border: 1px solid #b5c3d5;
+  border-radius: 8px;
+  padding: 12px;
+  font: inherit;
+  background: #ffffff;
+  color: #172033;
+}
+
+.poll-status {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
+  margin: 20px 0;
 }
 
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
+.poll-status span {
+  background: #eaf3ff;
+  color: #21558a;
+  border-radius: 24px;
+  padding: 6px 14px;
+  font-size: 14px;
 }
 
-.ticks {
-  position: relative;
-  width: 100%;
+.votechain fieldset {
+  margin: 24px 0;
+  padding: 0;
+  border: none;
+}
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
+.votechain legend {
+  margin-bottom: 14px;
+  font-weight: 600;
+}
 
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
+.vote-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 10px;
+  border: 1px solid #cbd9eb;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.vote-option:has(input:checked) {
+  border-color: #1769d2;
+  background: #eaf3ff;
+}
+
+.vote-option input {
+  accent-color: #1769d2;
+}
+
+.votechain button:focus-visible,
+.votechain input:focus-visible {
+  outline: 3px solid #1769d2;
+  outline-offset: 3px;
+}
+
+.status-message {
+  text-align: center;
+  background: #eaf3ff;
+  border-radius: 10px;
+  padding: 16px;
+  color: #183c6c;
 }
