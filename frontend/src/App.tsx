@@ -1,18 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BrowserProvider,
   Contract,
   isAddress,
+  isError,
   type Eip1193Provider,
 } from 'ethers';
 
 import './App.css';
 
-// Uppgifterna hämtas från .env.local.
+// Nätverk och kontraktsadress hämtas från .env.local.
 const CHAIN_ID = BigInt(import.meta.env.VITE_CHAIN_ID ?? '80002');
 const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS ?? '';
 
-// ABI beskriver de funktioner frontend behöver anropa.
+// Funktionerna som frontend får anropa i kontraktet.
 const ABI = [
   'function getPoll(uint256 pollId) view returns (tuple(string title, string[] options, uint256 startTime, uint256 endTime))',
   'function isVoterEligible(uint256 pollId, address voter) view returns (bool)',
@@ -20,7 +21,6 @@ const ABI = [
   'function vote(uint256 pollId, uint256 optionIndex)',
 ];
 
-// Beskriver hur omröstningens data ser ut i TypeScript.
 type Poll = {
   title: string;
   options: string[];
@@ -33,6 +33,22 @@ type WalletProvider = Eip1193Provider & {
   removeListener?: (event: string, handler: () => void) => void;
 };
 
+// VC-12: De olika tillstånd en transaktion kan befinna sig i.
+type TransactionState =
+  | 'idle'
+  | 'approval'
+  | 'pending'
+  | 'confirmed'
+  | 'cancelled'
+  | 'error';
+
+// Spara information om en skickad röstningstransaktion.
+type SubmittedVote = {
+  hash: string;
+  pollId: bigint;
+  voter: string;
+};
+
 function getWallet() {
   return (window as Window & { ethereum?: WalletProvider }).ethereum;
 }
@@ -41,10 +57,50 @@ function formatDate(timestamp: bigint) {
   return new Date(Number(timestamp) * 1000).toLocaleString('sv-SE');
 }
 
+// VC-12: Översätt tekniska fel till begripliga meddelanden.
+function getErrorMessage(error: unknown): string {
+  if (isError(error, 'ACTION_REJECTED')) {
+    return 'Du avbröt transaktionen i plånboken.';
+  }
+
+  if (isError(error, 'INSUFFICIENT_FUNDS')) {
+    return 'Du har för lite valuta för transaktionsavgiften.';
+  }
+
+  if (isError(error, 'TIMEOUT')) {
+    return 'Anslutningen tog för lång tid.';
+  }
+
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (message.includes('Already voted')) {
+    return 'Du har redan röstat i den här omröstningen.';
+  }
+
+  if (message.includes('Voter not eligible')) {
+    return 'Din plånbok saknar rösträtt.';
+  }
+
+  if (message.includes('Poll has not started')) {
+    return 'Omröstningen har ännu inte öppnat.';
+  }
+
+  if (message.includes('Poll has ended')) {
+    return 'Omröstningen har avslutats.';
+  }
+
+  if (message.includes('Invalid option index')) {
+    return 'Svarsalternativet är ogiltigt.';
+  }
+
+  return 'Ett fel uppstod. Kontrollera plånboken och försök igen.';
+}
+
 export default function App() {
-  // React sparar informationen som används på sidan.
+  // Information som React använder för att uppdatera sidan.
   const [address, setAddress] = useState('');
   const [status, setStatus] = useState('Ingen plånbok ansluten.');
+
   const [poll, setPoll] = useState<Poll | null>(null);
   const [pollIdInput, setPollIdInput] = useState('1');
   const [loadedPollId, setLoadedPollId] = useState<bigint | null>(null);
@@ -57,11 +113,27 @@ export default function App() {
 
   const [busy, setBusy] = useState(false);
 
-  // Rensa gammal information om användaren byter konto eller nätverk.
+  // VC-12: Spara transaktionens status och information.
+  const [transactionState, setTransactionState] =
+    useState<TransactionState>('idle');
+
+  const [submittedVote, setSubmittedVote] = useState<SubmittedVote | null>(
+    null,
+  );
+
+  const [transactionMessage, setTransactionMessage] = useState('');
+
+  // Används för att upptäcka om konto eller nätverk ändras
+  // medan en läsning från blockkedjan pågår.
+  const connectionVersion = useRef(0);
+
+  // Rensa gammal information vid konto- eller nätverksbyte.
   useEffect(() => {
     const wallet = getWallet();
 
     function resetConnection() {
+      connectionVersion.current++;
+
       setAddress('');
       setPoll(null);
       setLoadedPollId(null);
@@ -69,6 +141,7 @@ export default function App() {
       setEligible(false);
       setAlreadyVoted(false);
       setPollOpen(false);
+
       setStatus('Plånboken eller nätverket ändrades. Anslut igen.');
     }
 
@@ -81,7 +154,7 @@ export default function App() {
     };
   }, []);
 
-  // Anslut till användarens plånbok och kontrollera nätverket.
+  // Anslut plånboken och kontrollera nätverket.
   async function connectWallet() {
     const ethereum = getWallet();
 
@@ -98,12 +171,15 @@ export default function App() {
 
     try {
       const expectedChain = `0x${CHAIN_ID.toString(16)}`;
+
       const currentChain = await ethereum.request({
         method: 'eth_chainId',
       });
 
-      // Be plånboken byta till rätt nätverk om det behövs.
+      // Be användaren byta nätverk om det behövs.
       if (currentChain !== expectedChain) {
+        setStatus('Godkänn nätverksbytet i din plånbok.');
+
         await ethereum.request({
           method: 'wallet_switchEthereumChain',
           params: [{ chainId: expectedChain }],
@@ -125,13 +201,13 @@ export default function App() {
       setStatus('Plånboken är ansluten.');
     } catch (error) {
       console.error(error);
-      setStatus('Kontrollera plånboken och välj rätt nätverk.');
+      setStatus(getErrorMessage(error));
     } finally {
       setBusy(false);
     }
   }
 
-  // Hämtar en omröstning och väljarens status från kontraktet.
+  // Hämtar omröstningen och väljarens aktuella status.
   async function loadPoll() {
     const ethereum = getWallet();
 
@@ -150,10 +226,12 @@ export default function App() {
       return;
     }
 
+    const version = connectionVersion.current;
+
     setBusy(true);
     setPoll(null);
-    setLoadedPollId(null);
     setSelectedOption(null);
+    setStatus('Hämtar omröstningen...');
 
     try {
       const provider = new BrowserProvider(ethereum);
@@ -163,13 +241,11 @@ export default function App() {
       }
 
       const signer = await provider.getSigner();
-      const currentAddress = await signer.getAddress();
 
-      if (currentAddress.toLowerCase() !== address.toLowerCase()) {
+      if ((await signer.getAddress()).toLowerCase() !== address.toLowerCase()) {
         throw new Error('Kontot har ändrats.');
       }
 
-      // Kontrollera att det faktiskt finns ett kontrakt på adressen.
       if ((await provider.getCode(CONTRACT_ADDRESS)) === '0x') {
         throw new Error('Kontraktet hittades inte.');
       }
@@ -179,9 +255,9 @@ export default function App() {
       const pollId = BigInt(pollIdInput);
       const data = await contract.getPoll(pollId);
 
-      // Ett tomt objekt betyder att omröstningen saknas.
       if (!data.title || data.options.length < 2) {
-        throw new Error('Omröstningen finns inte.');
+        setStatus('Omröstningen finns inte.');
+        return;
       }
 
       const block = await provider.getBlock('latest');
@@ -190,13 +266,15 @@ export default function App() {
         throw new Error('Kunde inte läsa blockkedjans tid.');
       }
 
-      const now = BigInt(block.timestamp);
-
       const voterEligible = await contract.isVoterEligible(pollId, address);
 
       const voterHasVoted = await contract.hasVoted(pollId, address);
 
-      // Spara informationen så att React kan visa den.
+      // Avbryt om användaren bytt konto under hämtningen.
+      if (version !== connectionVersion.current) {
+        return;
+      }
+
       setPoll({
         title: data.title,
         options: [...data.options],
@@ -208,20 +286,23 @@ export default function App() {
       setEligible(voterEligible);
       setAlreadyVoted(voterHasVoted);
 
+      const now = BigInt(block.timestamp);
+
       setPollOpen(now >= data.startTime && now < data.endTime);
 
       setStatus('Omröstningen har hämtats.');
     } catch (error) {
       console.error(error);
-      setStatus(
-        'Kunde inte hämta omröstningen. Kontrollera ID, nätverk och kontrakt.',
-      );
+
+      if (version === connectionVersion.current) {
+        setStatus(getErrorMessage(error));
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  // Skickar användarens val till det smarta kontraktet.
+  // VC-12: Skickar en röst och visar varje steg i transaktionen.
   async function submitVote() {
     const ethereum = getWallet();
 
@@ -232,62 +313,206 @@ export default function App() {
       selectedOption === null ||
       !eligible ||
       alreadyVoted ||
-      !pollOpen
+      !pollOpen ||
+      busy ||
+      transactionState === 'pending'
     ) {
       return;
     }
 
+    const version = connectionVersion.current;
+    let sentVote: SubmittedVote | null = null;
+
     setBusy(true);
+    setSubmittedVote(null);
+    setTransactionState('approval');
+    setTransactionMessage('Godkänn rösten i din plånbok.');
 
     try {
       const provider = new BrowserProvider(ethereum);
       const signer = await provider.getSigner();
 
-      // Kontrollera nätverket och plånboken på nytt innan rösten skickas.
       if ((await provider.getNetwork()).chainId !== CHAIN_ID) {
         throw new Error('Fel nätverk.');
       }
 
-      if ((await signer.getAddress()).toLowerCase() !== address.toLowerCase()) {
+      if (
+        (await signer.getAddress()).toLowerCase() !== address.toLowerCase() ||
+        version !== connectionVersion.current
+      ) {
         throw new Error('Plånboksadressen har ändrats.');
       }
 
       const contract = new Contract(CONTRACT_ADDRESS, ABI, signer);
 
-      setStatus('Godkänn rösten i din plånbok.');
-
+      // Skicka rösten till kontraktet.
       const transaction = await contract.vote(loadedPollId, selectedOption);
 
-      setStatus('Väntar på bekräftelse från blockkedjan.');
+      // Spara transaktions-ID så att rösten kan följas.
+      sentVote = {
+        hash: transaction.hash,
+        pollId: loadedPollId,
+        voter: address,
+      };
 
-      const receipt = await transaction.wait();
+      setSubmittedVote(sentVote);
+      setTransactionState('pending');
+      setTransactionMessage('Väntar på bekräftelse från blockkedjan.');
+
+      // Vänta på en bekräftelse i högst två minuter.
+      const receipt = await transaction.wait(1, 120000);
 
       if (!receipt || receipt.status !== 1) {
-        throw new Error('Transaktionen bekräftades inte.');
+        setTransactionState('error');
+        setTransactionMessage('Transaktionen misslyckades.');
+        return;
       }
 
-      // Läs tillbaka röstarens status från kontraktet.
-      const confirmed = await contract.hasVoted(loadedPollId, address);
+      setTransactionState('confirmed');
+      setTransactionMessage('Din röst har registrerats!');
 
-      setAlreadyVoted(confirmed);
-      setStatus(
-        confirmed
-          ? 'Din röst har registrerats!'
-          : 'Transaktionen bekräftades, men röststatusen kunde inte verifieras.',
-      );
+      // En lyckad rösttransaktion innebär att hasVoted har satts till true.
+      if (version === connectionVersion.current) {
+        setAlreadyVoted(true);
+      }
     } catch (error) {
       console.error(error);
-      setStatus(
-        'Rösten kunde inte registreras. Hämta omröstningen igen för att kontrollera status.',
+
+      // Användaren avvisade godkännandet i plånboken.
+      if (isError(error, 'ACTION_REJECTED')) {
+        setTransactionState('cancelled');
+        setTransactionMessage('Du avbröt transaktionen.');
+        return;
+      }
+
+      // En transaktion kan ha ersatts i plånboken.
+      if (isError(error, 'TRANSACTION_REPLACED') && sentVote) {
+        if (error.cancelled) {
+          setTransactionState('cancelled');
+          setTransactionMessage(
+            'Den ursprungliga transaktionen ersattes. Hämta omröstningen igen.',
+          );
+        } else {
+          setSubmittedVote({
+            ...sentVote,
+            hash: error.replacement.hash,
+          });
+
+          setTransactionState('pending');
+          setTransactionMessage(
+            'Transaktionen ersattes. Kontrollera den nya transaktionen.',
+          );
+        }
+
+        return;
+      }
+
+      // Om vi redan har skickat rösten måste vi kontrollera
+      // dess status innan användaren försöker igen.
+      if (sentVote) {
+        setTransactionState('pending');
+        setTransactionMessage(
+          'Transaktionens slutliga status är okänd. Kontrollera transaktionen.',
+        );
+        return;
+      }
+
+      // Fel innan vi fick ett transaktions-ID.
+      setTransactionState('error');
+      setTransactionMessage(getErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // VC-12: Kontrollera en väntande transaktion utan att rösta igen.
+  async function checkTransaction() {
+    const ethereum = getWallet();
+
+    if (!ethereum || !submittedVote) {
+      return;
+    }
+
+    setBusy(true);
+
+    const version = connectionVersion.current;
+
+    try {
+      const provider = new BrowserProvider(ethereum);
+
+      if ((await provider.getNetwork()).chainId !== CHAIN_ID) {
+        setTransactionMessage('Byt tillbaka till rätt nätverk.');
+        return;
+      }
+
+      // Ett kvitto finns när transaktionen har inkluderats i ett block.
+      const receipt = await provider.getTransactionReceipt(submittedVote.hash);
+
+      if (!receipt) {
+        setTransactionMessage(
+          'Transaktionen väntar fortfarande på bekräftelse.',
+        );
+        return;
+      }
+
+      if (receipt.status !== 1) {
+        setTransactionState('error');
+        setTransactionMessage('Transaktionen misslyckades.');
+        return;
+      }
+
+      const contract = new Contract(CONTRACT_ADDRESS, ABI, provider);
+
+      const voted = await contract.hasVoted(
+        submittedVote.pollId,
+        submittedVote.voter,
+      );
+
+      if (voted) {
+        setTransactionState('confirmed');
+        setTransactionMessage('Din röst har registrerats!');
+
+        // Uppdatera bara den omröstning och väljare som visas.
+        if (
+          version === connectionVersion.current &&
+          loadedPollId === submittedVote.pollId &&
+          address.toLowerCase() === submittedVote.voter.toLowerCase()
+        ) {
+          setAlreadyVoted(true);
+        }
+      } else {
+        setTransactionMessage(
+          'Transaktionen bekräftades. Röststatusen kunde inte verifieras.',
+        );
+      }
+    } catch (error) {
+      console.error(error);
+      setTransactionMessage(
+        'Kunde inte kontrollera transaktionen. Försök igen.',
       );
     } finally {
       setBusy(false);
     }
   }
 
-  // Avgör när medlemmen får använda röstknappen.
+  // Röstknappen blir aktiv när användaren uppfyller alla krav.
   const canVote =
-    pollOpen && eligible && !alreadyVoted && selectedOption !== null && !busy;
+    pollOpen &&
+    eligible &&
+    !alreadyVoted &&
+    selectedOption !== null &&
+    transactionState !== 'pending' &&
+    !busy;
+
+  // Rubriken som visas för respektive transaktionsstatus.
+  const transactionLabels = {
+    idle: '',
+    approval: 'Väntar på godkännande',
+    pending: 'Väntar på bekräftelse',
+    confirmed: 'Röst bekräftad',
+    cancelled: 'Transaktion avbruten',
+    error: 'Transaktionsfel',
+  };
 
   return (
     <main className='votechain'>
@@ -325,6 +550,7 @@ export default function App() {
             onChange={(event) => {
               setPollIdInput(event.target.value);
               setPoll(null);
+              setLoadedPollId(null);
               setSelectedOption(null);
             }}
           />
@@ -348,7 +574,14 @@ export default function App() {
             {alreadyVoted && <span>Du har redan röstat</span>}
           </div>
 
-          <fieldset disabled={busy || alreadyVoted || !eligible || !pollOpen}>
+          <fieldset
+            disabled={
+              busy ||
+              alreadyVoted ||
+              !eligible ||
+              !pollOpen ||
+              transactionState === 'pending'
+            }>
             <legend>Välj svarsalternativ</legend>
 
             {poll.options.map((option, index) => (
@@ -368,6 +601,46 @@ export default function App() {
           <button type='button' onClick={submitVote} disabled={!canVote}>
             Skicka min röst
           </button>
+        </section>
+      )}
+
+      {/* VC-12: Visa transaktionsstatus med olika färger. */}
+      {transactionState !== 'idle' && (
+        <section
+          className={`transaction-panel ${transactionState}`}
+          role='status'
+          aria-live='polite'>
+          <h2>{transactionLabels[transactionState]}</h2>
+
+          {(transactionState === 'approval' ||
+            transactionState === 'pending') && (
+            <div className='spinner' aria-hidden='true' />
+          )}
+
+          <p>{transactionMessage}</p>
+
+          {submittedVote && (
+            <div className='transaction-hash'>
+              <strong>Transaktions-ID</strong>
+
+              <p>{submittedVote.hash}</p>
+
+              {CHAIN_ID === 80002n && (
+                <a
+                  href={`https://amoy.polygonscan.com/tx/${submittedVote.hash}`}
+                  target='_blank'
+                  rel='noreferrer'>
+                  Visa på PolygonScan
+                </a>
+              )}
+            </div>
+          )}
+
+          {transactionState === 'pending' && submittedVote && (
+            <button type='button' onClick={checkTransaction} disabled={busy}>
+              Kontrollera transaktionen
+            </button>
+          )}
         </section>
       )}
 
