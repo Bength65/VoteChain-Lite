@@ -237,3 +237,147 @@
     animation: none;
   }
 }
+/* VC-14: Justera rubriken efter ljust eller mörkt läge. */
+.page-header h1 {
+  color: var(--text-h);
+}
+
+.page-header p {
+  color: var(--text);
+}
+
+/* Resultatpanelen. */
+.results-panel {
+  margin-top: 24px;
+  color-scheme: light;
+}
+
+.results-description {
+  color: #607087;
+  margin-bottom: 20px;
+}
+
+/* Omröstningens information. */
+.results-content {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid #dce5ef;
+}
+
+.results-content h3 {
+  color: #172033;
+  font-size: 24px;
+  line-height: 1.35;
+  margin-bottom: 18px;
+}
+
+/* Omröstningens status. */
+.result-status {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.result-status.upcoming {
+  background: #eaf3ff;
+  color: #21558a;
+}
+
+.result-status.active {
+  background: #e5f7ea;
+  color: #166534;
+}
+
+.result-status.finished {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+/* Totalt antal registrerade röster. */
+.total-votes {
+  background: #eaf3ff;
+  color: #183c6c;
+  border-radius: 12px;
+  padding: 22px;
+  margin: 24px 0;
+  text-align: center;
+}
+
+.total-votes strong {
+  display: block;
+  font-size: 42px;
+  line-height: 1.2;
+  margin-top: 10px;
+}
+
+/* Svarsalternativ och antal röster. */
+.result-option {
+  margin-bottom: 24px;
+}
+
+.result-option-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.result-option-heading span {
+  color: #46576c;
+  font-size: 14px;
+}
+
+/* Bakgrund för resultatstapeln. */
+.result-bar {
+  height: 22px;
+  background: #e3eaf3;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+/* Stapelns längd bestäms av procentandelen. */
+.result-bar-fill {
+  height: 100%;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #1769d2, #31a8ed);
+  transition: width 0.5s ease;
+}
+
+/* Information om automatisk uppdatering. */
+.results-refresh {
+  font-size: 13px;
+  color: #607087;
+  text-align: center;
+}
+
+.results-message {
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: 8px;
+  background: #eaf3ff;
+  color: #183c6c;
+  overflow-wrap: anywhere;
+}
+
+/* Förbättra kontrasten i mörkt läge. */
+@media (prefers-color-scheme: dark) {
+  .page-header h1 {
+    color: #f3f4f6;
+  }
+
+  .page-header p {
+    color: #b6becb;
+  }
+}
+
+/* Minska animationer om användaren önskar det. */
+@media (prefers-reduced-motion: reduce) {
+  .result-bar-fill {
+    transition: none;
+  }
+}

@@ -8,6 +8,7 @@ import {
 } from 'ethers';
 
 import './App.css';
+import PollResults from './PollResults';
 
 // Nätverk och kontraktsadress hämtas från .env.local.
 const CHAIN_ID = BigInt(import.meta.env.VITE_CHAIN_ID ?? '80002');
@@ -647,6 +648,9 @@ export default function App() {
       <p className='status-message' role='status'>
         {status}
       </p>
+
+      {/* VC-14: Publika resultat som alla kan läsa. */}
+      <PollResults />
     </main>
   );
 }
