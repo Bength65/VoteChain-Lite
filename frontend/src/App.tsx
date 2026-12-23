@@ -522,6 +522,27 @@ export default function App() {
         <p>Digital röstning för föreningar</p>
       </header>
 
+      {/* Information om integritet innan användaren ansluter sin plånbok. */}
+      <section className='panel' aria-labelledby='privacy-heading'>
+        <h2 id='privacy-heading'>Säkerhet och integritet</h2>
+
+        <p>VoteChain Lite är en prototyp för digitala omröstningar.</p>
+
+        <p>
+          Din plånboksadress och ditt röstval registreras på blockkedjan.
+          Uppgifterna är offentligt tillgängliga och kan inte raderas genom
+          VoteChain Lite.
+        </p>
+
+        <p>
+          <strong>Omröstningen är inte anonym.</strong>
+        </p>
+
+        <p>
+          Använd endast testkonton och test-POL på Polygon Amoy vid
+          demonstration av prototypen.
+        </p>
+      </section>
       <section className='panel'>
         <h2>Din plånbok</h2>
 
