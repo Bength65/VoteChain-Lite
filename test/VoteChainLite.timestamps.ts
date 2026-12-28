@@ -4,7 +4,6 @@ import { network } from "hardhat";
 
 const { ethers, networkHelpers } = await network.create();
 
-// Skapar ett nytt kontrakt med en testomröstning.
 async function deployWithPoll() {
   const [admin] = await ethers.getSigners();
 
@@ -16,15 +15,12 @@ async function deployWithPoll() {
 
   await contract.waitForDeployment();
 
-  // Hämta testkedjans aktuella tid.
   const block = await ethers.provider.getBlock("latest");
 
   if (!block) {
     throw new Error("Kunde inte läsa senaste blocket");
   }
 
-  // Omröstningen öppnar om en timme
-  // och stänger en timme senare.
   const startTime = block.timestamp + 3600;
   const endTime = startTime + 3600;
 
@@ -45,7 +41,6 @@ describe("VoteChainLite - tidskontroll", function () {
   it("stoppar anrop före starttiden", async function () {
     const { contract, startTime } = await deployWithPoll();
 
-    // Flytta testkedjans tid till en sekund före start.
     await networkHelpers.time.increaseTo(startTime - 1);
 
     await expect(
@@ -56,17 +51,14 @@ describe("VoteChainLite - tidskontroll", function () {
   it("tillåter anrop exakt vid starttiden", async function () {
     const { contract, startTime } = await deployWithPoll();
 
-    // Flytta testkedjans tid till exakt starttid.
     await networkHelpers.time.increaseTo(startTime);
 
-    // Anropet ska lyckas utan fel.
     await contract.requirePollOpen(1n);
   });
 
   it("tillåter anrop under omröstningen", async function () {
     const { contract, startTime } = await deployWithPoll();
 
-    // Flytta tiden 30 minuter efter start.
     await networkHelpers.time.increaseTo(startTime + 1800);
 
     await contract.requirePollOpen(1n);
@@ -93,7 +85,6 @@ describe("VoteChainLite - tidskontroll", function () {
   it("stoppar anrop efter sluttiden", async function () {
     const { contract, endTime } = await deployWithPoll();
 
-    // Flytta tiden en sekund efter sluttiden.
     await networkHelpers.time.increaseTo(endTime + 1);
 
     await expect(

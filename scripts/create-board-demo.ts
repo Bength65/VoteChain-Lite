@@ -1,15 +1,12 @@
 import assert from "node:assert/strict";
 import { network } from "hardhat";
 
-// Adressen till vårt optimerade kontrakt på Polygon Amoy.
 const CONTRACT_ADDRESS =
   "0xe5d8cd26e6ee4a47d736526d887509d2d89ef3ef";
 
-// Administratören som driftsatte kontraktet.
 const ADMIN_ADDRESS =
   "0xda21d96b55877000f5385c859b5680e031309a45";
 
-// Styrelsens sju publika plånboksadresser.
 const boardMembers = [
   {
     role: "Ordförande",
@@ -41,15 +38,12 @@ const boardMembers = [
   },
 ];
 
-// Anslut till Hardhat och det valda nätverket.
 const { ethers } = await network.create();
 
 const { chainId } = await ethers.provider.getNetwork();
 
-// Säkerställ att vi använder Polygon Amoy.
 assert.equal(chainId, 80002n, "Fel nätverk.");
 
-// Hämta administratörens konto.
 const [admin] = await ethers.getSigners();
 
 assert.ok(admin, "Administratörens konto saknas.");
@@ -62,14 +56,12 @@ assert.equal(
   "Fel administratörskonto.",
 );
 
-// Kontrollera att kontraktet finns på blockkedjan.
 assert.notEqual(
   await ethers.provider.getCode(CONTRACT_ADDRESS),
   "0x",
   "Kontraktet kunde inte hittas.",
 );
 
-// Kontrollera att styrelsens adresser är giltiga.
 for (const member of boardMembers) {
   assert.ok(
     ethers.isAddress(member.address),
@@ -77,35 +69,29 @@ for (const member of boardMembers) {
   );
 }
 
-// Kontrollera att alla sju adresser är unika.
 const uniqueAddresses = new Set(
   boardMembers.map((member) => member.address.toLowerCase()),
 );
 
 assert.equal(uniqueAddresses.size, 7);
 
-// Kontrollera om administratören har väntande transaktioner.
 assert.equal(
   await ethers.provider.getTransactionCount(adminAddress, "latest"),
   await ethers.provider.getTransactionCount(adminAddress, "pending"),
   "Administratören har en väntande transaktion.",
 );
 
-// Anslut till vårt redan driftsatta kontrakt.
 const contract = await ethers.getContractAt(
   "VoteChainLite",
   CONTRACT_ADDRESS,
   admin,
 );
 
-// Omröstningens innehåll.
 const title = "Ska klubben arrangera en gemensam vårträff?";
 const options = ["Ja", "Nej"];
 
-// Detta är första omröstningen i vårt nya kontrakt.
 const pollId = 1n;
 
-// Beräkna aktuella gasavgifter inför varje transaktion.
 async function gasOverrides(estimatedGas: bigint) {
   const block = await ethers.provider.getBlock("latest");
 
@@ -116,7 +102,6 @@ async function gasOverrides(estimatedGas: bigint) {
 
   const feeData = await ethers.provider.getFeeData();
 
-  // Använd minst 40 Gwei som prioritetsavgift.
   const minimumPriorityFee = ethers.parseUnits("40", "gwei");
 
   const priorityFee =
@@ -127,13 +112,11 @@ async function gasOverrides(estimatedGas: bigint) {
 
   const maxFee = block.baseFeePerGas * 2n + priorityFee;
 
-  // Lägg till 20 procents gasmarginal.
   const gasLimit = (estimatedGas * 120n + 99n) / 100n;
 
   const maxCost = gasLimit * maxFee;
   const balance = await ethers.provider.getBalance(adminAddress);
 
-  // Kontrollera att transaktionen kan betalas.
   assert.ok(
     balance >= maxCost,
     "Administratören behöver mer test-POL.",
@@ -150,19 +133,15 @@ console.log("Ansluten till Polygon Amoy.");
 console.log("Kontrakt:", CONTRACT_ADDRESS);
 console.log("Administratör:", adminAddress);
 
-// Läs omröstning 1 för att kontrollera om den redan finns.
 let poll = await contract.getPoll(pollId);
 
-// Skapa omröstningen om den saknas.
 if (poll.startTime === 0n) {
   const latestBlock = await ethers.provider.getBlock("latest");
 
   assert.ok(latestBlock, "Kunde inte läsa blockkedjans tid.");
 
-  // Omröstningen öppnar om fem minuter.
   const startTime = BigInt(latestBlock.timestamp) + 300n;
 
-  // Omröstningen är sedan öppen i 48 timmar.
   const endTime = startTime + 172800n;
 
   const estimatedGas = await contract.createPoll.estimateGas(
@@ -194,7 +173,6 @@ if (poll.startTime === 0n) {
   console.log("Omröstningen finns redan.");
 }
 
-// Läs tillbaka och verifiera omröstningens innehåll.
 poll = await contract.getPoll(pollId);
 
 assert.equal(poll.title, title);
@@ -223,14 +201,12 @@ assert.ok(
   "Omröstningen har redan avslutats.",
 );
 
-// Tilldela rösträtt till varje styrelsemedlem.
 for (const member of boardMembers) {
   const eligible = await contract.isVoterEligible(
     pollId,
     member.address,
   );
 
-  // Hoppa över medlemmen om röst redan använd.
   if (eligible) {
     console.log(member.role, "har redan rösträtt.");
     continue;
@@ -259,7 +235,6 @@ for (const member of boardMembers) {
     `Kunde inte tilldela rösträtt till ${member.role}.`,
   );
 
-  // Kontrollera att rösträtten verkligen sparats.
   assert.equal(
     await contract.isVoterEligible(pollId, member.address),
     true,
@@ -268,7 +243,6 @@ for (const member of boardMembers) {
   console.log(member.role, "har fått rösträtt.");
 }
 
-// Slutlig verifiering av samtliga sju väljare.
 let eligibleCount = 0;
 
 for (const member of boardMembers) {

@@ -10,11 +10,9 @@ import {
 import './App.css';
 import PollResults from './PollResults';
 
-// Nätverk och kontraktsadress hämtas från .env.local.
 const CHAIN_ID = BigInt(import.meta.env.VITE_CHAIN_ID ?? '80002');
 const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS ?? '';
 
-// Funktionerna som frontend får anropa i kontraktet.
 const ABI = [
   'function getPoll(uint256 pollId) view returns (tuple(string title, string[] options, uint256 startTime, uint256 endTime))',
   'function isVoterEligible(uint256 pollId, address voter) view returns (bool)',
@@ -34,7 +32,6 @@ type WalletProvider = Eip1193Provider & {
   removeListener?: (event: string, handler: () => void) => void;
 };
 
-// VC-12: De olika tillstånd en transaktion kan befinna sig i.
 type TransactionState =
   | 'idle'
   | 'approval'
@@ -43,7 +40,6 @@ type TransactionState =
   | 'cancelled'
   | 'error';
 
-// Spara information om en skickad röstningstransaktion.
 type SubmittedVote = {
   hash: string;
   pollId: bigint;
@@ -58,7 +54,6 @@ function formatDate(timestamp: bigint) {
   return new Date(Number(timestamp) * 1000).toLocaleString('sv-SE');
 }
 
-// VC-12: Översätt tekniska fel till begripliga meddelanden.
 function getErrorMessage(error: unknown): string {
   if (isError(error, 'ACTION_REJECTED')) {
     return 'Du avbröt transaktionen i plånboken.';
@@ -98,7 +93,6 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function App() {
-  // Information som React använder för att uppdatera sidan.
   const [address, setAddress] = useState('');
   const [status, setStatus] = useState('Ingen plånbok ansluten.');
 
@@ -114,7 +108,6 @@ export default function App() {
 
   const [busy, setBusy] = useState(false);
 
-  // VC-12: Spara transaktionens status och information.
   const [transactionState, setTransactionState] =
     useState<TransactionState>('idle');
 
@@ -124,11 +117,8 @@ export default function App() {
 
   const [transactionMessage, setTransactionMessage] = useState('');
 
-  // Används för att upptäcka om konto eller nätverk ändras
-  // medan en läsning från blockkedjan pågår.
   const connectionVersion = useRef(0);
 
-  // Rensa gammal information vid konto- eller nätverksbyte.
   useEffect(() => {
     const wallet = getWallet();
 
@@ -155,7 +145,6 @@ export default function App() {
     };
   }, []);
 
-  // Anslut plånboken och kontrollera nätverket.
   async function connectWallet() {
     const ethereum = getWallet();
 
@@ -177,7 +166,6 @@ export default function App() {
         method: 'eth_chainId',
       });
 
-      // Be användaren byta nätverk om det behövs.
       if (currentChain !== expectedChain) {
         setStatus('Godkänn nätverksbytet i din plånbok.');
 
@@ -208,7 +196,6 @@ export default function App() {
     }
   }
 
-  // Hämtar omröstningen och väljarens aktuella status.
   async function loadPoll() {
     const ethereum = getWallet();
 
@@ -271,7 +258,6 @@ export default function App() {
 
       const voterHasVoted = await contract.hasVoted(pollId, address);
 
-      // Avbryt om användaren bytt konto under hämtningen.
       if (version !== connectionVersion.current) {
         return;
       }
@@ -303,7 +289,6 @@ export default function App() {
     }
   }
 
-  // VC-12: Skickar en röst och visar varje steg i transaktionen.
   async function submitVote() {
     const ethereum = getWallet();
 
@@ -346,10 +331,8 @@ export default function App() {
 
       const contract = new Contract(CONTRACT_ADDRESS, ABI, signer);
 
-      // Skicka rösten till kontraktet.
       const transaction = await contract.vote(loadedPollId, selectedOption);
 
-      // Spara transaktions-ID så att rösten kan följas.
       sentVote = {
         hash: transaction.hash,
         pollId: loadedPollId,
@@ -360,7 +343,6 @@ export default function App() {
       setTransactionState('pending');
       setTransactionMessage('Väntar på bekräftelse från blockkedjan.');
 
-      // Vänta på en bekräftelse i högst två minuter.
       const receipt = await transaction.wait(1, 120000);
 
       if (!receipt || receipt.status !== 1) {
@@ -372,21 +354,18 @@ export default function App() {
       setTransactionState('confirmed');
       setTransactionMessage('Din röst har registrerats!');
 
-      // En lyckad rösttransaktion innebär att hasVoted har satts till true.
       if (version === connectionVersion.current) {
         setAlreadyVoted(true);
       }
     } catch (error) {
       console.error(error);
 
-      // Användaren avvisade godkännandet i plånboken.
       if (isError(error, 'ACTION_REJECTED')) {
         setTransactionState('cancelled');
         setTransactionMessage('Du avbröt transaktionen.');
         return;
       }
 
-      // En transaktion kan ha ersatts i plånboken.
       if (isError(error, 'TRANSACTION_REPLACED') && sentVote) {
         if (error.cancelled) {
           setTransactionState('cancelled');
@@ -408,8 +387,6 @@ export default function App() {
         return;
       }
 
-      // Om vi redan har skickat rösten måste vi kontrollera
-      // dess status innan användaren försöker igen.
       if (sentVote) {
         setTransactionState('pending');
         setTransactionMessage(
@@ -418,7 +395,6 @@ export default function App() {
         return;
       }
 
-      // Fel innan vi fick ett transaktions-ID.
       setTransactionState('error');
       setTransactionMessage(getErrorMessage(error));
     } finally {
@@ -426,7 +402,6 @@ export default function App() {
     }
   }
 
-  // VC-12: Kontrollera en väntande transaktion utan att rösta igen.
   async function checkTransaction() {
     const ethereum = getWallet();
 
@@ -446,7 +421,6 @@ export default function App() {
         return;
       }
 
-      // Ett kvitto finns när transaktionen har inkluderats i ett block.
       const receipt = await provider.getTransactionReceipt(submittedVote.hash);
 
       if (!receipt) {
@@ -473,7 +447,6 @@ export default function App() {
         setTransactionState('confirmed');
         setTransactionMessage('Din röst har registrerats!');
 
-        // Uppdatera bara den omröstning och väljare som visas.
         if (
           version === connectionVersion.current &&
           loadedPollId === submittedVote.pollId &&
@@ -496,7 +469,6 @@ export default function App() {
     }
   }
 
-  // Röstknappen blir aktiv när användaren uppfyller alla krav.
   const canVote =
     pollOpen &&
     eligible &&
@@ -505,7 +477,6 @@ export default function App() {
     transactionState !== 'pending' &&
     !busy;
 
-  // Rubriken som visas för respektive transaktionsstatus.
   const transactionLabels = {
     idle: '',
     approval: 'Väntar på godkännande',
@@ -522,7 +493,6 @@ export default function App() {
         <p>Digital röstning för föreningar</p>
       </header>
 
-      {/* Information om integritet innan användaren ansluter sin plånbok. */}
       <section className='panel' aria-labelledby='privacy-heading'>
         <h2 id='privacy-heading'>Säkerhet och integritet</h2>
 
@@ -626,7 +596,6 @@ export default function App() {
         </section>
       )}
 
-      {/* VC-12: Visa transaktionsstatus med olika färger. */}
       {transactionState !== 'idle' && (
         <section
           className={`transaction-panel ${transactionState}`}
@@ -670,7 +639,6 @@ export default function App() {
         {status}
       </p>
 
-      {/* VC-14: Publika resultat som alla kan läsa. */}
       <PollResults />
     </main>
   );

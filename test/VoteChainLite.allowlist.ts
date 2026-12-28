@@ -4,8 +4,6 @@ import { network } from "hardhat";
 
 const { ethers } = await network.create();
 
-// Varje test får en egen kontraktsinstans med en eller flera omröstningar.
-// Det första testkontot blir admin eftersom det driftsätter kontraktet.
 async function deployWithPolls(titles: string[]) {
   const [admin, chair, voter] = await ethers.getSigners();
   const contract = await ethers.deployContract("VoteChainLite", [], admin);
@@ -34,14 +32,12 @@ describe("VoteChainLite - röstberättigade per omröstning", function () {
   it("håller isär listorna och låter admin återkalla behörighet", async function () {
     const { contract, voter } = await deployWithPolls(["Vårträff", "Höstträff"]);
 
-    // Väljaren behöver läggas till uttryckligen.
     expect(await contract.isVoterEligible(1n, voter.address)).to.equal(false);
 
     await expect(contract.setVoterEligibility(1n, voter.address, true))
       .to.emit(contract, "VoterEligibilityUpdated")
       .withArgs(1n, voter.address, true);
 
-    // Samma adress har olika behörighet i de två omröstningarna.
     expect(await contract.isVoterEligible(1n, voter.address)).to.equal(true);
     expect(await contract.isVoterEligible(2n, voter.address)).to.equal(false);
 
@@ -51,7 +47,6 @@ describe("VoteChainLite - röstberättigade per omröstning", function () {
       .to.emit(contract, "VoterEligibilityUpdated")
       .withArgs(1n, voter.address, false);
 
-    // Återkallelsen gäller bara omröstning 1.
     expect(await contract.isVoterEligible(1n, voter.address)).to.equal(false);
     expect(await contract.isVoterEligible(2n, voter.address)).to.equal(true);
   });
@@ -75,7 +70,6 @@ describe("VoteChainLite - röstberättigade per omröstning", function () {
   it("avvisar ogiltiga omröstnings-ID:n och nolladressen", async function () {
     const { contract, voter } = await deployWithPolls(["Vårträff"]);
 
-    // Bara ID 1 finns. ID 0 används aldrig och ID 2 är ännu ledigt.
     await expect(
       contract.setVoterEligibility(0n, voter.address, true),
     ).to.be.revertedWith("Poll does not exist");

@@ -3,14 +3,10 @@ import { fileURLToPath } from "node:url";
 
 export default defineConfig({
 
-  // Här ligger våra automatiska frontendtester.
   testDir: "./tests",
 
-  // Kör testerna i ordning eftersom de använder
-  // samma lokala testkedja.
   workers: 1,
 
-  // Tillåt maximalt 60 sekunder per test.
   timeout: 60000,
 
   expect: {
@@ -23,20 +19,16 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:5174",
     browserName: "chromium",
 
-    // Webbläsaren körs i bakgrunden.
     headless: true,
 
-    // Spara en skärmbild om ett test misslyckas.
     screenshot: "only-on-failure",
   },
 
-  // Starta separata servrar för testerna.
   webServer: [
 
     {
       command: "npx hardhat node --hostname 127.0.0.1 --port 18545",
 
-      // Hardhat ligger i projektets rotmapp.
       cwd: fileURLToPath(new URL("../", import.meta.url)),
 
       port: 18545,
@@ -50,7 +42,6 @@ export default defineConfig({
       url: "http://127.0.0.1:5174",
       reuseExistingServer: false,
 
-      // Uppgifterna används bara under testkörningen.
       env: {
         VITE_CHAIN_ID: "31337",
         VITE_RPC_URL: "http://127.0.0.1:18545",

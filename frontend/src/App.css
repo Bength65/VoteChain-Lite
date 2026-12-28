@@ -147,7 +147,6 @@
   color: #183c6c;
 }
 
-/* VC-12: Transaktionens informationsruta. */
 .transaction-panel {
   border-radius: 12px;
   padding: 24px;
@@ -162,7 +161,6 @@
   margin-bottom: 14px;
 }
 
-/* Väntar på godkännande eller bekräftelse. */
 .transaction-panel.approval,
 .transaction-panel.pending {
   background: #fff5d6;
@@ -170,28 +168,24 @@
   border-color: #e8c66c;
 }
 
-/* Grönt visar att rösten har registrerats. */
 .transaction-panel.confirmed {
   background: #e5f7ea;
   color: #166534;
   border-color: #86c99b;
 }
 
-/* Rött visar att ett fel har uppstått. */
 .transaction-panel.error {
   background: #fee2e2;
   color: #991b1b;
   border-color: #e99a9a;
 }
 
-/* Grått visar att transaktionen har avbrutits. */
 .transaction-panel.cancelled {
   background: #f1f5f9;
   color: #475569;
   border-color: #cbd5e1;
 }
 
-/* Visa hela transaktions-ID:t, även på små skärmar. */
 .transaction-hash {
   margin-top: 20px;
   padding: 14px;
@@ -214,7 +208,6 @@
   margin-top: 18px;
 }
 
-/* En snurrande ring medan transaktionen behandlas. */
 .spinner {
   width: 34px;
   height: 34px;
@@ -231,13 +224,11 @@
   }
 }
 
-/* Anpassning för användare som föredrar mindre animationer. */
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
   }
 }
-/* VC-14: Justera rubriken efter ljust eller mörkt läge. */
 .page-header h1 {
   color: var(--text-h);
 }
@@ -246,7 +237,6 @@
   color: var(--text);
 }
 
-/* Resultatpanelen. */
 .results-panel {
   margin-top: 24px;
   color-scheme: light;
@@ -257,7 +247,6 @@
   margin-bottom: 20px;
 }
 
-/* Omröstningens information. */
 .results-content {
   margin-top: 28px;
   padding-top: 24px;
@@ -271,7 +260,6 @@
   margin-bottom: 18px;
 }
 
-/* Omröstningens status. */
 .result-status {
   display: inline-block;
   padding: 6px 14px;
@@ -296,7 +284,6 @@
   color: #475569;
 }
 
-/* Totalt antal registrerade röster. */
 .total-votes {
   background: #eaf3ff;
   color: #183c6c;
@@ -313,7 +300,6 @@
   margin-top: 10px;
 }
 
-/* Svarsalternativ och antal röster. */
 .result-option {
   margin-bottom: 24px;
 }
@@ -332,7 +318,6 @@
   font-size: 14px;
 }
 
-/* Bakgrund för resultatstapeln. */
 .result-bar {
   height: 22px;
   background: #e3eaf3;
@@ -340,7 +325,6 @@
   overflow: hidden;
 }
 
-/* Stapelns längd bestäms av procentandelen. */
 .result-bar-fill {
   height: 100%;
   border-radius: 20px;
@@ -348,7 +332,6 @@
   transition: width 0.5s ease;
 }
 
-/* Information om automatisk uppdatering. */
 .results-refresh {
   font-size: 13px;
   color: #607087;
@@ -364,7 +347,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Förbättra kontrasten i mörkt läge. */
 @media (prefers-color-scheme: dark) {
   .page-header h1 {
     color: #f3f4f6;
@@ -375,7 +357,6 @@
   }
 }
 
-/* Minska animationer om användaren önskar det. */
 @media (prefers-reduced-motion: reduce) {
   .result-bar-fill {
     transition: none;

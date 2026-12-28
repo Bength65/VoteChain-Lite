@@ -12,14 +12,11 @@ const RPC_URL = "http://127.0.0.1:18545";
 const CONTRACT_ADDRESS =
   "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 
-// Anslut testkoden till den separata lokala blockkedjan.
 const provider = new JsonRpcProvider(RPC_URL);
 
 let voterAddress: string;
 let outsiderAddress: string;
 
-// Den här funktionen simulerar en plånboksanslutning.
-// Riktiga transaktioner skickas till den lokala Hardhat-kedjan.
 async function installTestWallet(
   page: Page,
   address: string,
@@ -41,7 +38,6 @@ async function installTestWallet(
           params?: unknown[];
         }) {
 
-          // Simulera det konto som plånboken har anslutit.
           if (
             method === "eth_accounts" ||
             method === "eth_requestAccounts"
@@ -49,7 +45,6 @@ async function installTestWallet(
             return [walletAddress];
           }
 
-          // Simulera att användaren avvisar en transaktion.
           if (
             method === "eth_sendTransaction" &&
             rejectNextTransaction
@@ -63,7 +58,6 @@ async function installTestWallet(
             );
           }
 
-          // Övriga anrop skickas till den lokala testkedjan.
           const response = await fetch(rpcUrl, {
             method: "POST",
             headers: {
@@ -93,7 +87,6 @@ async function installTestWallet(
         },
       };
 
-      // Gör testplånboken tillgänglig för Ethers BrowserProvider.
       Object.defineProperty(window, "ethereum", {
         value: wallet,
         configurable: true,
@@ -108,10 +101,8 @@ async function installTestWallet(
   );
 }
 
-// Skapa testdata innan webbläsartesterna startar.
 test.beforeAll(async () => {
 
-  // Säkerställ att testet körs mot det lokala nätverket.
   const { chainId } = await provider.getNetwork();
 
   expect(chainId).toBe(31337n);
@@ -124,7 +115,6 @@ test.beforeAll(async () => {
   voterAddress = await voter.getAddress();
   outsiderAddress = await outsider.getAddress();
 
-  // Läs det kompilerade Solidity-kontraktet.
   const artifact = JSON.parse(
     await readFile(
       new URL(
@@ -135,7 +125,6 @@ test.beforeAll(async () => {
     ),
   );
 
-  // Om testprocessen startas om, återanvänd testkontraktet.
   if ((await provider.getCode(CONTRACT_ADDRESS)) !== "0x") {
     return;
   }
@@ -160,7 +149,6 @@ test.beforeAll(async () => {
     admin,
   );
 
-  // Hämta blockkedjans tid.
   const block = await provider.getBlock("latest");
 
   if (!block) {
@@ -170,7 +158,6 @@ test.beforeAll(async () => {
   const startTime = block.timestamp + 3600;
   const endTime = startTime + 3600;
 
-  // Skapa fyra omröstningar för olika testfall.
   const polls = [
     {
       title: "Publik testomröstning",
@@ -205,7 +192,6 @@ test.beforeAll(async () => {
     ).wait();
   }
 
-  // Ge två väljare rösträtt i den publika testomröstningen.
   await (
     await contract.setVoterEligibility(
       1n,
@@ -222,7 +208,6 @@ test.beforeAll(async () => {
     )
   ).wait();
 
-  // Ge första väljaren rösträtt i omröstning 2.
   await (
     await contract.setVoterEligibility(
       2n,
@@ -231,15 +216,12 @@ test.beforeAll(async () => {
     )
   ).wait();
 
-  // Flytta testkedjans tid så att omröstning 1 och 2
-  // är öppna och omröstning 4 är avslutad.
   await provider.send("evm_setNextBlockTimestamp", [
     startTime,
   ]);
 
   await provider.send("evm_mine", []);
 
-  // Lägg två riktiga röster i omröstning 1.
   const asVoter = new Contract(
     CONTRACT_ADDRESS,
     artifact.abi,
@@ -261,7 +243,6 @@ test.afterAll(() => {
   provider.destroy();
 });
 
-// TEST 1: Publika resultat ska visas utan ansluten plånbok.
 test("visar publika resultat utan plånbok", async ({ page }) => {
 
   await page.goto("/");
@@ -284,12 +265,10 @@ test("visar publika resultat utan plånbok", async ({ page }) => {
     }),
   ).toBeVisible();
 
-  // Två registrerade röster.
   await expect(
     page.locator(".total-votes strong"),
   ).toHaveText("2");
 
-  // Ja och Nej har en röst var, alltså 50 procent.
   await expect(
     page.locator(".result-option").filter({ hasText: "Ja" }),
   ).toContainText("50 %");
@@ -300,7 +279,6 @@ test("visar publika resultat utan plånbok", async ({ page }) => {
 
 });
 
-// TEST 2: Kontrollera alla tre omröstningsstatusar.
 test("visar korrekt omröstningsstatus", async ({ page }) => {
 
   await page.goto("/");
@@ -311,7 +289,6 @@ test("visar korrekt omröstningsstatus", async ({ page }) => {
     name: "Visa resultat",
   });
 
-  // Pågående.
   await input.fill("1");
   await button.click();
 
@@ -319,7 +296,6 @@ test("visar korrekt omröstningsstatus", async ({ page }) => {
     page.locator(".result-status"),
   ).toHaveText("Pågående");
 
-  // Kommande.
   await input.fill("3");
   await button.click();
 
@@ -327,7 +303,6 @@ test("visar korrekt omröstningsstatus", async ({ page }) => {
     page.locator(".result-status"),
   ).toHaveText("Kommande");
 
-  // Avslutad.
   await input.fill("4");
   await button.click();
 
@@ -337,7 +312,6 @@ test("visar korrekt omröstningsstatus", async ({ page }) => {
 
 });
 
-// TEST 3: Hantera en omröstning som inte finns.
 test("visar felmeddelande för okänd omröstning", async ({ page }) => {
 
   await page.goto("/");
@@ -354,10 +328,8 @@ test("visar felmeddelande för okänd omröstning", async ({ page }) => {
 
 });
 
-// TEST 4: Testa hela röstningsflödet.
 test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) => {
 
-  // Den första rösttransaktionen ska avvisas.
   await installTestWallet(page, voterAddress, true);
 
   await page.goto("/");
@@ -380,7 +352,6 @@ test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) =
     page.getByText("Röstberättigad", { exact: true }),
   ).toBeVisible();
 
-  // Hämta resultatet före röstningen.
   await page.locator("#results-poll-id").fill("2");
 
   await page.getByRole("button", {
@@ -400,7 +371,6 @@ test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) =
     name: "Skicka min röst",
   });
 
-  // Första försöket avbryts i testplånboken.
   await voteButton.click();
 
   await expect(
@@ -411,13 +381,10 @@ test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) =
     page.locator(".total-votes strong"),
   ).toHaveText("0");
 
-  // Pausa automatisk blockproduktion för att kunna
-  // kontrollera den väntande transaktionen.
   await provider.send("evm_setAutomine", [false]);
 
   try {
 
-    // Andra försöket godkänns i testplånboken.
     await voteButton.click();
 
     await expect(
@@ -430,7 +397,6 @@ test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) =
       page.locator(".transaction-hash"),
     ).toBeVisible();
 
-    // Skapa nu blocket som bekräftar rösten.
     await provider.send("evm_mine", []);
 
     await expect(
@@ -439,12 +405,10 @@ test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) =
 
   } finally {
 
-    // Aktivera alltid automatisk blockproduktion igen.
     await provider.send("evm_setAutomine", [true]);
 
   }
 
-  // Resultatvyn ska uppdateras automatiskt.
   await expect(
     page.locator(".total-votes strong"),
   ).toHaveText("1");
@@ -453,10 +417,8 @@ test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) =
     page.locator(".result-option").filter({ hasText: "Ja" }),
   ).toContainText("100 %");
 
-  // Kontrollera att ytterligare en röst förhindras.
   await expect(voteButton).toBeDisabled();
 
-  // Ladda om sidan för att verifiera att rösten finns kvar.
   await page.reload();
 
   await page.getByRole("button", {
@@ -477,7 +439,6 @@ test("ansluter, avbryter, röstar och verifierar resultatet", async ({ page }) =
 
 });
 
-// TEST 5: En obehörig väljare får inte rösta.
 test("inaktiverar röstknappen för obehöriga väljare", async ({ page }) => {
 
   await installTestWallet(page, outsiderAddress);

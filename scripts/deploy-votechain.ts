@@ -14,7 +14,6 @@ if (chainId !== LOCAL_CHAIN_ID && chainId !== AMOY_CHAIN_ID) {
 const title = "Vilken dag passar bäst för nästa möte?";
 const options = ["Lördag", "Söndag"];
 
-// Kontot som driftsätter kontraktet blir admin i kontraktets constructor.
 const contract = await ethers.deployContract("VoteChainLite");
 const deployment = contract.deploymentTransaction();
 
@@ -24,14 +23,12 @@ console.log("Transaktion för driftsättning", deployment?.hash);
 await contract.waitForDeployment();
 console.log("Kontraktsadress", await contract.getAddress());
 
-// Använd blockkedjans tid eftersom createPoll jämför med block.timestamp.
 const latestBlock = await ethers.provider.getBlock("latest");
 assert.ok(latestBlock, "Kunde inte läsa det senaste blocket.");
 
 const startTime = BigInt(latestBlock.timestamp + 3600);
 const endTime = startTime + 86400n;
 
-// createPoll ändrar kontraktets lagrade data och kräver en transaktion.
 const createTransaction = await contract.createPoll(
   title,
   options,
@@ -42,11 +39,9 @@ const createTransaction = await contract.createPoll(
 console.log("Transaktion för testomröstningen", createTransaction.hash);
 await createTransaction.wait();
 
-// Varje ny driftsättning börjar med nextPollId = 1.
 const pollId = 1n;
 const poll = await contract.getPoll(pollId);
 
-// Kontrollera att värdena som lästes tillbaka matchar det vi skickade in.
 assert.equal(poll.title, title);
 assert.deepEqual([...poll.options], options);
 assert.equal(poll.startTime, startTime);

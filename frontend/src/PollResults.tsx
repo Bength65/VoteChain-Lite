@@ -4,29 +4,24 @@ import { Contract, JsonRpcProvider, isAddress } from 'ethers';
 const CHAIN_ID = BigInt(import.meta.env.VITE_CHAIN_ID ?? '80002');
 const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS ?? '';
 
-// Välj RPC-adress utifrån vilket nätverk vi använder.
 const RPC_URL =
   import.meta.env.VITE_RPC_URL ??
   (CHAIN_ID === 31337n
     ? 'http://127.0.0.1:8545'
     : 'https://polygon-amoy-bor-rpc.publicnode.com');
 
-// Resultatvyn behöver två läsfunktioner från kontraktet.
 const ABI = [
   'function getPoll(uint256 pollId) view returns (tuple(string title, string[] options, uint256 startTime, uint256 endTime))',
   'function getVoteCount(uint256 pollId, uint256 optionIndex) view returns (uint256)',
 ];
 
-// Beskriver omröstningens tre möjliga statusar.
 type PollStatus = 'upcoming' | 'active' | 'finished';
 
-// Beskriver resultatet för ett svarsalternativ.
 type OptionResult = {
   name: string;
   votes: bigint;
 };
 
-// Beskriver all information som ska visas i resultatvyn.
 type PollResult = {
   id: bigint;
   title: string;
@@ -37,12 +32,10 @@ type PollResult = {
   totalVotes: bigint;
 };
 
-// Omvandlar blockkedjans tidsstämpel till svensk datumvisning.
 function formatDate(timestamp: bigint) {
   return new Date(Number(timestamp) * 1000).toLocaleString('sv-SE');
 }
 
-// Beräknar omröstningens status utifrån blockkedjans tid.
 function getPollStatus(
   now: bigint,
   startTime: bigint,
@@ -59,19 +52,14 @@ function getPollStatus(
   return 'active';
 }
 
-// Beräknar procentandelen med en decimals precision.
 function getPercentage(votes: bigint, totalVotes: bigint) {
-  // Undvik division med noll om ingen har röstat.
   if (totalVotes === 0n) {
     return 0;
   }
 
-  // Använd bigint för själva beräkningen,
-  // och omvandla sedan resultatet till ett vanligt tal.
   return Number((votes * 1000n + totalVotes / 2n) / totalVotes) / 10;
 }
 
-// Svenska rubriker för omröstningens status.
 const statusLabels = {
   upcoming: 'Kommande',
   active: 'Pågående',
@@ -79,15 +67,12 @@ const statusLabels = {
 };
 
 export default function PollResults() {
-  // Omröstnings-ID som användaren skriver in.
   const [pollIdInput, setPollIdInput] = useState('1');
 
-  // Omröstningen som ska hämtas.
   const [request, setRequest] = useState<{
     id: bigint;
   } | null>(null);
 
-  // Det senaste resultatet från blockkedjan.
   const [result, setResult] = useState<PollResult | null>(null);
 
   const [message, setMessage] = useState(
@@ -96,11 +81,9 @@ export default function PollResults() {
 
   const [loading, setLoading] = useState(false);
 
-  // Funktionen körs när användaren klickar på Visa resultat.
   function showResults(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    // Kontrollera att användaren angett ett giltigt ID.
     if (!/^[1-9]\d*$/.test(pollIdInput)) {
       setRequest(null);
       setResult(null);
@@ -126,15 +109,11 @@ export default function PollResults() {
     });
   }
 
-  // useEffect läser resultatet när en omröstning har valts.
-  // Därefter uppdateras resultatet var tionde sekund.
   useEffect(() => {
     if (!request) {
       return;
     }
 
-    // JsonRpcProvider kan läsa blockkedjan direkt.
-    // Ingen plånboksanslutning behövs.
     const provider = new JsonRpcProvider(RPC_URL);
 
     const contract = new Contract(CONTRACT_ADDRESS, ABI, provider);
@@ -144,28 +123,24 @@ export default function PollResults() {
 
     async function fetchResults() {
       try {
-        // Kontrollera att vi är anslutna till rätt nätverk.
         const { chainId } = await provider.getNetwork();
 
         if (chainId !== CHAIN_ID) {
           throw new Error('Resultatvyn är ansluten till fel nätverk.');
         }
 
-        // Hämta senaste blocket.
         const block = await provider.getBlock('latest');
 
         if (!block) {
           throw new Error('Kunde inte läsa senaste blocket.');
         }
 
-        // Kontrollera att kontraktet finns på adressen.
         const code = await provider.getCode(CONTRACT_ADDRESS, block.number);
 
         if (code === '0x') {
           throw new Error('Kontraktet hittades inte.');
         }
 
-        // Läs omröstningen vid det aktuella blocket.
         const poll = await contract.getPoll(request!.id, {
           blockTag: block.number,
         });
@@ -176,8 +151,6 @@ export default function PollResults() {
 
         const options: string[] = [...poll.options];
 
-        // Läs röstantalet för varje svarsalternativ.
-        // Alla värden hämtas från samma block.
         const counts: bigint[] = await Promise.all(
           options.map((_, index) =>
             contract.getVoteCount(request!.id, index, {
@@ -186,17 +159,14 @@ export default function PollResults() {
           ),
         );
 
-        // Räkna ihop alla röster.
         const totalVotes = counts.reduce((sum, count) => sum + count, 0n);
 
-        // Kontrollera om omröstningen är öppen eller stängd.
         const status = getPollStatus(
           BigInt(block.timestamp),
           poll.startTime,
           poll.endTime,
         );
 
-        // Ignorera resultatet om användaren bytt omröstning.
         if (!active) {
           return;
         }
@@ -231,7 +201,6 @@ export default function PollResults() {
         if (active) {
           setLoading(false);
 
-          // Hämta resultatet igen efter tio sekunder.
           timer = setTimeout(fetchResults, 10000);
         }
       }
@@ -239,8 +208,6 @@ export default function PollResults() {
 
     void fetchResults();
 
-    // Stoppa uppdateringen när en annan omröstning väljs
-    // eller när komponenten lämnar sidan.
     return () => {
       active = false;
       clearTimeout(timer);
@@ -291,7 +258,6 @@ export default function PollResults() {
             <strong>{result.totalVotes.toString()}</strong>
           </div>
 
-          {/* Visa en grafisk stapel för varje alternativ. */}
           {result.options.map((option, index) => {
             const percentage = getPercentage(option.votes, result.totalVotes);
 

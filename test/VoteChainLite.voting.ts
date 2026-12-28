@@ -4,7 +4,6 @@ import { network } from "hardhat";
 
 const { ethers, networkHelpers } = await network.create();
 
-// Skapar en testomröstning med två röstberättigade väljare.
 async function deployWithPoll() {
   const [admin, voter, secondVoter, outsider] =
     await ethers.getSigners();
@@ -17,7 +16,6 @@ async function deployWithPoll() {
 
   await contract.waitForDeployment();
 
-  // Hämta blockkedjans aktuella tid.
   const block = await ethers.provider.getBlock("latest");
 
   if (!block) {
@@ -27,7 +25,6 @@ async function deployWithPoll() {
   const startTime = block.timestamp + 3600;
   const endTime = startTime + 3600;
 
-  // Skapa omröstning 1 med alternativen Ja och Nej.
   await (
     await contract.createPoll(
       "Ska vi ordna en vårträff?",
@@ -37,7 +34,6 @@ async function deployWithPoll() {
     )
   ).wait();
 
-  // Administratören ger de två väljarna rösträtt.
   await (
     await contract.setVoterEligibility(1n, voter.address, true)
   ).wait();
@@ -62,30 +58,24 @@ describe("VoteChainLite - röstning", function () {
     const { contract, voter, secondVoter, startTime } =
       await deployWithPoll();
 
-    // Flytta tiden tills omröstningen har öppnat.
     await networkHelpers.time.increaseTo(startTime);
 
-    // Kontrollera att båda alternativen börjar på noll.
     expect(await contract.getVoteCount(1n, 0n)).to.equal(0n);
     expect(await contract.getVoteCount(1n, 1n)).to.equal(0n);
 
-    // Första väljaren röstar Ja.
     await expect(
       contract.connect(voter).vote(1n, 0n),
     )
       .to.emit(contract, "VoteCast")
       .withArgs(1n, voter.address, 0n);
 
-    // Kontrollera att bara Ja har ökat.
     expect(await contract.getVoteCount(1n, 0n)).to.equal(1n);
     expect(await contract.getVoteCount(1n, 1n)).to.equal(0n);
 
-    // Andra väljaren röstar Nej.
     await (
       await contract.connect(secondVoter).vote(1n, 1n)
     ).wait();
 
-    // Båda alternativen ska nu ha en röst var.
     expect(await contract.getVoteCount(1n, 0n)).to.equal(1n);
     expect(await contract.getVoteCount(1n, 1n)).to.equal(1n);
   });
@@ -96,12 +86,10 @@ describe("VoteChainLite - röstning", function () {
 
     await networkHelpers.time.increaseTo(startTime);
 
-    // Outsider finns inte på listan över röstberättigade.
     await expect(
       contract.connect(outsider).vote(1n, 0n),
     ).to.be.revertedWith("Voter not eligible");
 
-    // Ingen röst ska ha sparats.
     expect(await contract.getVoteCount(1n, 0n)).to.equal(0n);
     expect(await contract.getVoteCount(1n, 1n)).to.equal(0n);
   });
@@ -112,7 +100,6 @@ describe("VoteChainLite - röstning", function () {
 
     await networkHelpers.time.increaseTo(startTime);
 
-    // Omröstningen har bara index 0 och 1.
     await expect(
       contract.connect(voter).vote(1n, 2n),
     ).to.be.revertedWith("Invalid option index");
@@ -125,7 +112,6 @@ describe("VoteChainLite - röstning", function () {
     const { contract, voter } =
       await deployWithPoll();
 
-    // Omröstningen har ännu inte öppnat.
     await expect(
       contract.connect(voter).vote(1n, 0n),
     ).to.be.revertedWith("Poll has not started");
@@ -137,7 +123,6 @@ describe("VoteChainLite - röstning", function () {
     const { contract, voter, endTime } =
       await deployWithPoll();
 
-    // Flytta tiden tills omröstningen har stängt.
     await networkHelpers.time.increaseTo(endTime);
 
     await expect(

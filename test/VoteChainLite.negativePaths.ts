@@ -4,7 +4,6 @@ import { network } from "hardhat";
 
 const { ethers, networkHelpers } = await network.create();
 
-// Skapa en ny kontraktsinstans inför varje test.
 async function deployWithPolls() {
   const [admin, voter] = await ethers.getSigners();
 
@@ -16,19 +15,15 @@ async function deployWithPolls() {
 
   await contract.waitForDeployment();
 
-  // Hämta blockkedjans aktuella tid.
   const block = await ethers.provider.getBlock("latest");
 
   if (!block) {
     throw new Error("Kunde inte läsa senaste blocket");
   }
 
-  // Omröstningarna öppnar om en timme
-  // och stänger en timme efter öppnandet.
   const startTime = block.timestamp + 3600;
   const endTime = startTime + 3600;
 
-  // Skapa omröstning 1.
   await (
     await contract.createPoll(
       "Ska vi ordna en vårträff?",
@@ -38,7 +33,6 @@ async function deployWithPolls() {
     )
   ).wait();
 
-  // Skapa omröstning 2.
   await (
     await contract.createPoll(
       "Ska vi ordna en höstträff?",
@@ -48,7 +42,6 @@ async function deployWithPolls() {
     )
   ).wait();
 
-  // Ge väljaren rösträtt endast i omröstning 1.
   await (
     await contract.setVoterEligibility(
       1n,
@@ -72,7 +65,6 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
     const { contract, voter, startTime } =
       await deployWithPolls();
 
-    // Nästa transaktionsblock får exakt den angivna tiden.
     await networkHelpers.time.setNextBlockTimestamp(
       startTime - 1,
     );
@@ -83,7 +75,6 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
       }),
     ).to.be.revertedWith("Poll has not started");
 
-    // Kontrollera att försöket inte ändrade röststatusen.
     expect(
       await contract.hasVoted(1n, voter.address),
     ).to.equal(false);
@@ -113,8 +104,6 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
       throw new Error("Transaktionskvitto saknas");
     }
 
-    // Kontrollera att rösten verkligen registrerades
-    // i ett block med den exakta starttiden.
     const voteBlock = await ethers.provider.getBlock(
       receipt.blockNumber,
     );
@@ -151,7 +140,6 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
       throw new Error("Transaktionskvitto saknas");
     }
 
-    // Verifiera tidsstämpeln i blocket där rösten sparades.
     const voteBlock = await ethers.provider.getBlock(
       receipt.blockNumber,
     );
@@ -216,12 +204,10 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
 
     await networkHelpers.time.increaseTo(startTime);
 
-    // Väljaren har rösträtt i omröstning 1.
     expect(
       await contract.isVoterEligible(1n, voter.address),
     ).to.equal(true);
 
-    // Försöket att rösta i omröstning 2 ska stoppas.
     await expect(
       contract.connect(voter).vote(2n, 0n),
     ).to.be.revertedWith("Voter not eligible");
@@ -241,7 +227,6 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
 
     await networkHelpers.time.increaseTo(startTime);
 
-    // Administratörsrollen ger ingen automatisk rösträtt.
     await expect(
       contract.connect(admin).vote(1n, 0n),
     ).to.be.revertedWith("Voter not eligible");
@@ -259,7 +244,6 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
     const { contract, voter, startTime } =
       await deployWithPolls();
 
-    // Administratören återkallar väljarens rösträtt.
     await (
       await contract.setVoterEligibility(
         1n,
@@ -274,7 +258,6 @@ describe("VoteChainLite - negativa fall och tidsgränser", function () {
       contract.connect(voter).vote(1n, 0n),
     ).to.be.revertedWith("Voter not eligible");
 
-    // Inga röster eller röstmarkeringar ska ha sparats.
     expect(
       await contract.hasVoted(1n, voter.address),
     ).to.equal(false);

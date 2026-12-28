@@ -14,8 +14,6 @@ const abi = [
 const contract = new Contract(contractAddress, abi, provider);
 const poll = await contract.getPoll(pollId);
 
-// Jämför frågan och alternativen med det ursprungliga testet,
-// och tiderna med värdena i den bekräftade händelseloggen.
 assert.equal(poll.title, "Vilken dag passar bäst för nästa möte?");
 assert.deepEqual([...poll.options], ["Lördag", "Söndag"]);
 assert.equal(poll.startTime, 0x6b22dfbbn);

@@ -22,28 +22,23 @@ assert.equal(
   "Använd Rabby-testkontot som driftsatte kontraktet.",
 );
 
-// Använd det befintliga kontraktet med Rabby-kontot som undertecknare.
 const contract = await ethers.getContractAt("VoteChainLite", CONTRACT_ADDRESS, signer);
 
 const title = "Vilken dag passar bäst för nästa möte?";
 const options = ["Lördag", "Söndag"];
 
-// Utgå från blockkedjans tid. Omröstningen öppnar om en timme
-// och stänger ett dygn efter att den har öppnat.
 const latestBlock = await ethers.provider.getBlock("latest");
 assert.ok(latestBlock, "Kunde inte läsa det senaste blocket.");
 
 const startTime = BigInt(latestBlock.timestamp) + 3600n;
 const endTime = startTime + 86400n;
 
-// Skicka transaktionen som sparar omröstningen.
 const transaction = await contract.createPoll(title, options, startTime, endTime);
 console.log("Transaktion för testomröstningen", transaction.hash);
 
 const receipt = await transaction.wait();
 assert.ok(receipt && receipt.status === 1, "Transaktionen bekräftades inte.");
 
-// Hämta det faktiska omröstnings-ID:t från händelsen PollCreated.
 const eventTopic = contract.interface.getEvent("PollCreated")!.topicHash;
 const eventLog = receipt.logs.find(
   (log) =>
@@ -56,7 +51,6 @@ const event = contract.interface.parseLog(eventLog);
 assert.ok(event, "Kunde inte läsa PollCreated.");
 const pollId = event.args.pollId as bigint;
 
-// Läs omröstningen från kontraktet och jämför med det vi skickade.
 const poll = await contract.getPoll(pollId);
 assert.equal(poll.title, title);
 assert.deepEqual([...poll.options], options);
