@@ -7,6 +7,20 @@ The application demonstrates transparent voting, restricted voter
 eligibility, duplicate-vote prevention and publicly verifiable results
 on Polygon Amoy.
 
+## Try the demo without a wallet
+
+You can view the results of poll 1 on Polygon Amoy without connecting
+a wallet. You need Node.js 22, npm 10 and an internet connection.
+
+Run these commands in Git Bash from the folder where you want to
+store the project.
+
+```bash
+git clone https://github.com/Bength65/VoteChain-Lite.git
+cd VoteChain-Lite
+npm ci
+node scripts/verify-amoy.mjs
+
 ## Technology Stack
 
 - Solidity 0.8.39
@@ -362,8 +376,8 @@ a public test network.
 | VC-16 | Seven-wallet demonstration             | Completed          |
 | VC-17 | Assessment of 860 addresses            | Future development |
 | VC-18 | Security, privacy and GDPR review      | Completed          |
-| VC-19 | Final deployment and documentation     | In progress        |
-| VC-20 | Final report and product demonstration | Upcoming           |
+| VC-19 | Final deployment and documentation     | Completed          |
+| VC-20 | Final report and product demonstration | In progress        |
 
 ## Development Approach
 
